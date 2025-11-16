@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>交互式弹簧摆动效果</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            background-color: #f0f0f0;
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+        }
+
+        .container {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+        }
+
+        .base {
+            position: relative;
+            width: 200px;
+            height: 40px;
+            background: linear-gradient(to bottom, #4a4a4a, #2c2c2c);
+            margin: 0 auto;
+            border-radius: 5px 5px 0 0;
+            box-shadow: 0 -5px 15px rgba(0, 0, 0, 0.3);
+            z-index: 10;
+        }
+
+        .pendulum-assembly {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            transform-origin: bottom center;
+            transition: none;
+            cursor: grab;
+            user-select: none;
+        }
+
+        .spring-connector {
+            position: absolute;
+            bottom: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 16px;
+            height: 16px;
+            background-color: #4a4a4a;
+            border-radius: 50%;
+            z-index: 15;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+        }
+
+        .spring-container {
+            position: relative;
+            width: 30px;
+            height: var(--spring-height, 200px);
+            margin: 0 auto;
+        }
+
+        .image-container {
+            position: relative;
+            width: var(--image-width, 80px);
+            height: var(--image-height, 80px);
+            margin: 0 auto;
+            margin-top: -8px; /* 与弹簧顶部连接 */
+        }
+
+        .pendulum-assembly:active {
+            cursor: grabbing;
+        }
+
+        .spring {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .spring-coil {
+            width: 100%;
+            height: 15px;
+            border: 3px solid #555;
+            border-radius: 50%;
+            background-color: transparent;
+        }
+
+        .image-container::before {
+            content: '';
+            position: absolute;
+            bottom: -6px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 12px;
+            height: 12px;
+            background-color: #555;
+            border-radius: 50%;
+            z-index: 5;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+
+        .pendulum-image {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            object-fit: cover;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            background-color: #fff;
+            border: 3px solid #ddd;
+        }
+
+        /* 悬停动画 */
+        @keyframes gentle-swing {
+            0%, 100% { transform: translateX(-50%) rotate(0deg); }
+            25% { transform: translateX(-50%) rotate(5deg); }
+            75% { transform: translateX(-50%) rotate(-5deg); }
+        }
+
+        .pendulum-assembly:hover {
+            animation: gentle-swing 2s ease-in-out infinite;
+        }
+
+        /* 配置面板 */
+        .config-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            z-index: 100;
+        }
+
+        .config-panel h3 {
+            margin-top: 0;
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .config-item {
+            margin-bottom: 10px;
+        }
+
+        .config-item label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 14px;
+            color: #555;
+        }
+
+        .config-item input {
+            width: 100%;
+            padding: 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        .config-item button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 5px;
+        }
+
+        .config-item button:hover {
+            background: #45a049;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="base"></div>
+
+        <div class="pendulum-assembly" id="pendulumAssembly">
+            <div class="spring-connector"></div>
+            <div class="spring-container" id="springContainer">
+                <div class="spring" id="spring">
+                    <!-- 弹簧线圈将通过JavaScript动态生成 -->
+                </div>
+            </div>
+
+            <div class="image-container" id="imageContainer">
+                <img class="pendulum-image" id="pendulumImage" src="https://picsum.photos/seed/pendulum/80/80.jpg" alt="摆动物体">
+            </div>
+        </div>
+    </div>
+
+    <!-- 配置面板 -->
+    <div class="config-panel">
+        <h3>配置参数</h3>
+        <div class="config-item">
+            <label for="imageUrl">图片URL:</label>
+            <input type="text" id="imageUrl" value="https://picsum.photos/seed/pendulum/80/80.jpg">
+            <button onclick="updateImage()">更新图片</button>
+        </div>
+        <div class="config-item">
+            <label for="springHeightInput">弹簧高度 (px):</label>
+            <input type="number" id="springHeightInput" value="200" min="100" max="400">
+            <button onclick="updateSpringHeight()">更新高度</button>
+        </div>
+        <div class="config-item">
+            <label for="imageSizeInput">图片大小 (px):</label>
+            <input type="number" id="imageSizeInput" value="80" min="40" max="150">
+            <button onclick="updateImageSize()">更新大小</button>
+        </div>
+    </div>
+
+    <script>
+        // 获取DOM元素
+        const pendulumAssembly = document.getElementById('pendulumAssembly');
+        const springContainer = document.getElementById('springContainer');
+        const spring = document.getElementById('spring');
+        const imageContainer = document.getElementById('imageContainer');
+        const pendulumImage = document.getElementById('pendulumImage');
+
+        // 配置参数
+        let springHeight = 200;
+        let imageWidth = 80;
+        let imageHeight = 80;
+
+        // 初始化弹簧线圈
+        function initSpring() {
+            spring.innerHTML = '';
+            const coilCount = Math.floor(springHeight / 20);
+            for (let i = 0; i < coilCount; i++) {
+                const coil = document.createElement('div');
+                coil.className = 'spring-coil';
+                spring.appendChild(coil);
+            }
+        }
+
+        // 更新弹簧高度
+        function updateSpringHeight() {
+            const input = document.getElementById('springHeightInput');
+            springHeight = parseInt(input.value);
+            document.documentElement.style.setProperty('--spring-height', springHeight + 'px');
+            springContainer.style.height = springHeight + 'px';
+            imageContainer.style.bottom = springHeight + 'px';
+            initSpring();
+        }
+
+        // 更新图片
+        function updateImage() {
+            const input = document.getElementById('imageUrl');
+            pendulumImage.src = input.value;
+        }
+
+        // 更新图片大小
+        function updateImageSize() {
+            const input = document.getElementById('imageSizeInput');
+            imageWidth = parseInt(input.value);
+            imageHeight = parseInt(input.value);
+            document.documentElement.style.setProperty('--image-width', imageWidth + 'px');
+            document.documentElement.style.setProperty('--image-height', imageHeight + 'px');
+        }
+
+        // 拖动功能
+        let isDragging = false;
+        let startX, startY;
+        let startAngle = 0;
+
+        // 物理参数
+        const damping = 0.985; // 阻尼系数，更接近1表示阻尼更小
+        const springConstant = 0.02; // 弹簧常数，更小表示摆动更慢
+        let angle = 0;
+        let angleVelocity = 0;
+        let animationId = null;
+
+        pendulumAssembly.addEventListener('mousedown', startDrag);
+        document.addEventListener('mousemove', drag);
+        document.addEventListener('mouseup', endDrag);
+
+        // 触摸事件支持
+        pendulumAssembly.addEventListener('touchstart', startDrag);
+        document.addEventListener('touchmove', drag);
+        document.addEventListener('touchend', endDrag);
+
+        function startDrag(e) {
+            isDragging = true;
+            startX = e.type.includes('mouse') ? e.clientX : e.touches[0].clientX;
+            startY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
+
+            const rect = pendulumAssembly.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.bottom;
+
+            startAngle = Math.atan2(startX - centerX, centerY - startY);
+            angleVelocity = 0;
+
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+
+            e.preventDefault();
+        }
+
+        function drag(e) {
+            if (!isDragging) return;
+
+            const clientX = e.type.includes('mouse') ? e.clientX : e.touches[0].clientX;
+            const clientY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
+
+            const rect = pendulumAssembly.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.bottom;
+
+            // 限制拖动范围
+            const maxAngle = Math.PI / 3; // 最大角度60度
+            angle = Math.atan2(clientX - centerX, centerY - clientY);
+            angle = Math.max(-maxAngle, Math.min(maxAngle, angle));
+
+            // 应用旋转
+            const rotation = angle * (180 / Math.PI);
+            pendulumAssembly.style.transform = `translateX(-50%) rotate(${rotation}deg)`;
+
+            e.preventDefault();
+        }
+
+        function endDrag() {
+            if (!isDragging) return;
+            isDragging = false;
+
+            // 计算释放时的角速度
+            if (Math.abs(angle) > 0.01) {
+                animatePendulum();
+            }
+        }
+
+        function animatePendulum() {
+            if (isDragging) return;
+
+            // 应用物理模拟
+            angleVelocity += -springConstant * Math.sin(angle); // 重力作用
+            angleVelocity *= damping; // 阻尼
+            angle += angleVelocity;
+
+            const rotation = angle * (180 / Math.PI);
+            pendulumAssembly.style.transform = `translateX(-50%) rotate(${rotation}deg)`;
+
+            // 继续动画，除非角度和速度都接近零
+            if (Math.abs(angle) > 0.01 || Math.abs(angleVelocity) > 0.01) {
+                animationId = requestAnimationFrame(animatePendulum);
+            } else {
+                // 摆动停止，重置位置
+                angle = 0;
+                angleVelocity = 0;
+                pendulumAssembly.style.transform = 'translateX(-50%) rotate(0deg)';
+            }
+        }
+
+        // 鼠标悬停效果
+        pendulumAssembly.addEventListener('mouseenter', function() {
+            if (!isDragging && Math.abs(angle) < 0.01) {
+                // 触发CSS悬停动画，不需要手动添加类
+            }
+        });
+
+        // 初始化
+        initSpring();
+        document.documentElement.style.setProperty('--spring-height', springHeight + 'px');
+        document.documentElement.style.setProperty('--image-width', imageWidth + 'px');
+        document.documentElement.style.setProperty('--image-height', imageHeight + 'px');
+    </script>
+</body>
+</html>
